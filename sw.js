@@ -1,5 +1,5 @@
-/* Service Worker — PrestaYa Ruleta v2.6 */
-const CACHE = 'prestaya-ruleta-v2.6';
+/* Service Worker — PrestaYa Ruleta v3.1 */
+const CACHE = 'prestaya-ruleta-v3.1';
 const SHELL = ['./', './index.html', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', event => {

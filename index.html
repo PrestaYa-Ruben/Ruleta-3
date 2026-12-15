@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>PrestaYa</title>
 <meta name="description" content="Gira la ruleta y gana boletas extra">
 <meta name="theme-color" content="#023852">
@@ -16,7 +16,7 @@
 /* ============================================================
    ICONO SVG + MANIFEST EMBEBIDO (Data URI)
    ============================================================ */
-const APP_VERSION = '2.6';
+const APP_VERSION = '3.1';
 const WHEEL_COLORS = ['#E53935','#FB8C00','#FDD835','#43A047','#00ACC1','#1E88E5','#5E35B1','#D81B60','#F4511E','#7CB342','#3949AB','#8E24AA'];
 
 function makeIconSVG(){
@@ -65,7 +65,7 @@ function makeIconSVG(){
 })();
 </script>
 
-<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.tailwindcss.com/3.4.16"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -78,6 +78,10 @@ function makeIconSVG(){
     --bg1:#045278; --bg2:#011f2e;
   }
   *{ -webkit-tap-highlight-color: transparent; }
+  /* Sin zoom: iPhone hace zoom al escribir en campos con letra menor a 16px y al tocar dos veces */
+  html{ -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+  html, body{ touch-action:manipulation; }
+  input, select, textarea{ font-size:16px !important; }
   .hidden{ display:none !important; }   /* respaldo si el CDN de Tailwind no carga */
   html,body{ background:var(--bg2); max-width:100%; overflow-x:hidden; overflow-x:clip; overscroll-behavior-x:none; }
   body{
@@ -236,7 +240,7 @@ function makeIconSVG(){
   .seg-row input[type=color]::-webkit-color-swatch{ border:none; border-radius:7px; }
   .seg-row .field{ min-width:0; width:100%; box-sizing:border-box; padding:.5rem .6rem; font-size:.9rem; text-transform:uppercase; }
   .seg-row .num{ text-align:center; padding:.5rem .2rem; text-transform:none; }
-  .seg-row.win .num{ border-color:var(--yellow); background:#fff8db; font-weight:600; }
+  .seg-row.win .field:not(.num){ border-color:var(--yellow); background:#fff8db; font-weight:600; }
   .seg-del{ width:34px; height:40px; border:none; border-radius:10px; background:#fde4e4; color:var(--red); font-weight:600; }
   .seg-del:disabled{ opacity:.35; }
   .seg-row .prob{ border-color:#9fd8c5; background:#f2fbf8; }
@@ -244,6 +248,8 @@ function makeIconSVG(){
   .prob-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:.55rem .75rem; border-radius:12px; background:#dff3ec; font-size:.85rem; }
   .prob-bar.bad{ background:#fde4e4; color:#a11d1e; }
   .prob-bar button{ font-weight:600; color:var(--teal); text-decoration:underline; white-space:nowrap; background:none; border:none; }
+  .preview-bar{ width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; padding:.55rem .8rem; border-radius:14px; background:var(--yellow); color:var(--navy); font-weight:600; font-size:.9rem; }
+  .preview-bar button{ background:var(--navy); color:#fff; border:none; border-radius:10px; padding:.4rem .7rem; font-weight:600; }
   .brand .b-presta{ color:#ffffff; }
   .brand .b-ya{ color:#2bd96b; }
   #confetti{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60; }
@@ -255,11 +261,20 @@ function makeIconSVG(){
 
 <main class="max-w-md mx-auto px-4 pb-10 flex flex-col items-center" style="padding-top:max(16px, env(safe-area-inset-top));">
 
+  <!-- Barra de vista de prueba del cliente -->
+  <div id="previewBar" class="preview-bar hidden">
+    <span>👁 Vista del cliente (prueba)</span>
+    <span class="flex gap-2">
+      <button id="pvReset" type="button">Reiniciar giros</button>
+      <button id="pvExit" type="button">Salir</button>
+    </span>
+  </div>
+
   <!-- Encabezado -->
   <header class="w-full flex items-start justify-between gap-3">
     <div>
       <h1 class="title brand text-4xl sm:text-5xl"><span class="b-presta">Presta</span><span class="b-ya">Ya</span></h1>
-      <p class="text-sm text-white/75 mt-1">¡Gira la ruleta y gana boletas extra!</p>
+      <p id="subtitle" class="text-sm text-white/75 mt-1">¡Gira la ruleta y gana boletas extra!</p>
     </div>
     <div class="flex gap-2 shrink-0">
       <button id="btnInstall" class="icon-btn hidden" title="Instalar app" aria-label="Instalar app">
@@ -377,6 +392,7 @@ function makeIconSVG(){
             <button id="gCopy" class="btn btn-dark">Copiar</button>
             <button id="gSend" class="btn btn-wa">Enviar por WhatsApp</button>
           </div>
+          <button id="gTry" class="btn btn-ghost mt-2">👁 Probar como cliente</button>
         </div>
       </div>
 
@@ -401,11 +417,19 @@ function makeIconSVG(){
       </div>
 
       <div class="card">
+        <h3 class="font-bold text-lg mb-1">✏️ Texto debajo del título</h3>
+        <p class="text-xs text-[#3e6f82] mb-3">Es la frase que aparece debajo de "PrestaYa". Máximo 80 caracteres.</p>
+        <textarea id="subInput" class="field" rows="2" maxlength="80"></textarea>
+        <div class="flex justify-between text-xs text-[#3e6f82] mt-1"><span id="subCount"></span><button id="subDefault" type="button" class="underline font-semibold" style="color:var(--teal);background:none;border:none">Usar texto original</button></div>
+        <button id="subSave" class="btn btn-red mt-3">Guardar texto</button>
+      </div>
+
+      <div class="card">
         <div class="flex items-center justify-between mb-1">
           <h3 class="font-bold text-lg">🎡 Segmentos de la ruleta</h3>
           <span id="segCount" class="text-sm text-[#3e6f82]"></span>
         </div>
-        <p class="text-xs text-[#3e6f82] mb-3">Escribe el texto de cada segmento, cuántas boletas da (0 = sin premio) y su probabilidad de salir en %. Con 0 % ese segmento nunca sale. Mínimo 4, máximo 16 segmentos.</p>
+        <p class="text-xs text-[#3e6f82] mb-3">Todo segmento cuenta como premio (marcado en amarillo), excepto los de consolación: cualquier frase con "la próxima" o "próxima será", como "¡En la próxima será!" o "¡Ánimo la próxima será!". En Boletas pones cuántas da (0 si el premio es otra cosa). Prob. % es qué tan seguido sale; con 0 % nunca sale. Mínimo 4, máximo 16 segmentos.</p>
         <div class="seg-head"><span></span><span>Texto</span><span>Boletas</span><span>Prob. %</span><span></span></div>
         <div id="segList" class="flex flex-col gap-2"></div>
         <div id="probBar" class="prob-bar"><span id="probTotal"></span><button id="probEqual" type="button">Repartir igual</button></div>
@@ -454,6 +478,17 @@ function makeIconSVG(){
   <p class="mt-3 text-white/80">Ya puedes cerrar esta ventana.</p>
 </div>
 
+<!-- Confirmación -->
+<div id="askModal" class="modal" style="z-index:90" role="dialog" aria-modal="true">
+  <div class="modal-card">
+    <p id="askText" class="text-lg font-semibold"></p>
+    <div class="grid grid-cols-2 gap-2 mt-5">
+      <button id="askNo" class="btn btn-ghost">Cancelar</button>
+      <button id="askYes" class="btn btn-red">Sí, continuar</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -486,7 +521,24 @@ const DEFAULT_SEGMENTS = [
   { text:'¡HOY NO, MAÑANA SÍ!',    boletas:0 }
 ].map((s, i) => ({ ...s, color: WHEEL_COLORS[i] }));
 
-const SEG_MIN = 4, SEG_MAX = 16, TEXT_MAX = 24, BOLETAS_MAX = 10;
+/* ---------- Qué cuenta como premio ----------
+   Todo segmento es premio, EXCEPTO los de consolación de esta lista.
+   (Se comparan sin tildes, signos ni mayúsculas: "¡Ánimo, para la próxima será!" = "ANIMO PARA LA PROXIMA SERA") */
+const NO_PRIZE = [
+  'ÁNIMO PARA LA PRÓXIMA SERÁ', 'PARA LA PRÓXIMA SERÁ', 'EN LA PRÓXIMA SERÁ', 'ÁNIMO LA PRÓXIMA SERÁ',
+  'SUERTE EN LA PRÓXIMA', 'SIGUE INTENTANDO', 'CASI LO LOGRAS', 'GRACIAS POR PARTICIPAR',
+  'ÁNIMO TÚ PUEDES', 'LA SUERTE TE ESPERA', 'OTRA VEZ SERÁ', 'SIGUE PARTICIPANDO',
+  'HOY NO MAÑANA SÍ', 'SIN PREMIO', 'INTÉNTALO DE NUEVO', 'CASI CASI'
+];
+const normText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9Ñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+const NO_PRIZE_SET = new Set(NO_PRIZE.map(normText));
+const isPrizeText = t => {
+  const n = normText(t).replace(/PROMIXIMA/g, 'PROXIMA');
+  // Cualquier frase con "la próxima" o "próxima será" es de consolación: nunca es premio
+  return !(NO_PRIZE_SET.has(n) || n.includes('LA PROXIMA') || n.includes('PROXIMA SERA'));
+};
+
+const SEG_MIN = 4, SEG_MAX = 16, TEXT_MAX = 32, BOLETAS_MAX = 10;
 let SEGMENTS = [], SEG = 30;
 
 function luminance(hex){
@@ -513,7 +565,7 @@ const equalShare = n => Math.round(1000 / n) / 10;
 const isEqualProb = list => list.every(s => s.prob === list[0].prob);
 function setSegments(list){
   SEGMENTS = (cleanSegments(list) || cleanSegments(DEFAULT_SEGMENTS)).map((s, i) => ({
-    ...s, n: i + 1, prize: s.boletas > 0, dark: luminance(s.color) > 0.45
+    ...s, n: i + 1, prize: isPrizeText(s.text), dark: luminance(s.color) > 0.45
   }));
   SEG = 360 / SEGMENTS.length;
 }
@@ -529,7 +581,9 @@ const PHRASES = [
   '2 BOLETAS','¡ÁNIMO, TÚ PUEDES!','LA SUERTE TE ESPERA','¡OTRA VEZ SERÁ!','SIGUE PARTICIPANDO',
   '¡HOY NO, MAÑANA SÍ!','NUEVO PREMIO','1 BOLETA','3 BOLETAS','4 BOLETAS','5 BOLETAS','2 BOLETAS MÁS',
   '3 BOLETAS MÁS','¡GANASTE!','PREMIO SORPRESA','INTÉNTALO DE NUEVO','CASI, CASI','¡QUÉ SUERTE!',
-  'BONO DE DESCUENTO','PAZ Y SALVO','GIRO EXTRA','SIN PREMIO','¡FELICIDADES!','DOBLE PREMIO'
+  'BONO DE DESCUENTO','PAZ Y SALVO','GIRO EXTRA','SIN PREMIO','¡FELICIDADES!','DOBLE PREMIO',
+  'ÁNIMO, PARA LA PRÓXIMA SERÁ','PARA LA PRÓXIMA SERÁ','¡ÁNIMO, PARA LA PRÓXIMA SERÁ!','¡PARA LA PRÓXIMA SERÁ!',
+  '¡EN LA PRÓXIMA SERÁ!','¡ÁNIMO LA PRÓXIMA SERÁ!'
 ];
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const b64u = s => { let bin = ''; new TextEncoder().encode(s).forEach(b => bin += String.fromCharCode(b)); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
@@ -605,6 +659,15 @@ function normPhone(p){
 }
 const fmtDate = iso => new Date(iso).toLocaleString('es-CO', { dateStyle:'medium', timeStyle:'short' });
 
+function askConfirm(text){
+  return new Promise(res => {
+    $('askText').textContent = text;
+    const m = $('askModal'); m.classList.add('open');
+    const done = v => { m.classList.remove('open'); $('askYes').onclick = $('askNo').onclick = null; res(v); };
+    $('askYes').onclick = () => done(true);
+    $('askNo').onclick = () => done(false);
+  });
+}
 function toast(msg){
   const t = $('toast'); t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
@@ -618,12 +681,19 @@ async function copyText(text){
   }
   toast('Enlace copiado');
 }
-const openWA = (phone, text) => window.open(`https://wa.me/${phone ? normPhone(phone) : ''}?text=${encodeURIComponent(text)}`, '_blank');
+function openWA(phone, text){
+  const url = `https://wa.me/${phone ? normPhone(phone) : ''}?text=${encodeURIComponent(text)}`;
+  let w = null; try { w = window.open(url, '_blank'); } catch {}
+  if (!w) { const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+}
 
 /* ============================================================
    MODO SEGÚN EL ENLACE
    ============================================================ */
-const qs = new URLSearchParams(location.search);
+// "Probar como cliente": el panel guarda el enlace y la app se recarga mostrándolo como lo vería el cliente
+const PREVIEW_Q = location.search ? '' : store.get('rp_preview', '');
+const PREVIEW = !!PREVIEW_Q;
+const qs = new URLSearchParams(location.search || PREVIEW_Q);
 // Enlace corto (v2.5):  ?n=Nombre&c=ID.firma[&r=ruleta]   ·   enlace anterior: ?cliente=&id=&t=[&r=]
 const shortSig = (cliente, id, r) => fnv(`${cliente}|${id}|${r}|${CONFIG.SECRET}|c`).slice(0, 6);
 const cParts = (qs.get('c') || '').split('.');
@@ -633,12 +703,13 @@ const P = {
   wa: (qs.get('wa') || '').trim(),
   t: (qs.has('c') ? (cParts[1] || '') : (qs.get('t') || '')).trim(),
   r: (qs.get('r') || '').trim(),
+  s: (qs.get('s') || '').trim(),
   short: qs.has('c')
 };
 let MODE = 'demo'; // demo | client | invalid
 if (P.cliente || P.id || qs.has('c')) {
   if (!P.id) P.id = P.cliente;
-  const ok = P.short ? shortSig(P.cliente, P.id, P.r) === P.t
+  const ok = P.short ? shortSig(P.cliente, P.id, P.r + (P.s ? '|' + P.s : '')) === P.t
                      : linkToken(P.cliente, P.id, P.wa + (P.r ? '|' + P.r : '')) === P.t;
   MODE = ok && P.id ? 'client' : 'invalid';
 }
@@ -646,6 +717,13 @@ if (P.cliente || P.id || qs.has('c')) {
 if (MODE === 'client') setSegments(P.r ? decodeSegments(P.r) : null);
 else if (MODE === 'demo') setSegments(store.get('rp_segments', null));
 else setSegments(null);
+
+/* ---------- Texto debajo del título (editable en Ajustes) ---------- */
+const SUBTITLE_DEFAULT = '¡Gira la ruleta y gana boletas extra!', SUBTITLE_MAX = 80;
+const cleanSubtitle = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, SUBTITLE_MAX);
+const savedSubtitle = () => cleanSubtitle(store.get('rp_subtitle', '')) || SUBTITLE_DEFAULT;
+const SUBTITLE = MODE === 'client' ? (cleanSubtitle(P.s) || SUBTITLE_DEFAULT) : MODE === 'demo' ? savedSubtitle() : SUBTITLE_DEFAULT;
+document.getElementById('subtitle').textContent = SUBTITLE;
 
 /* ---------- Giros y premios acumulados ---------- */
 let demoSpins = [];   // la vista sin enlace (prueba) no guarda nada: al recargar vuelve a 2 giros
@@ -659,6 +737,16 @@ const remaining = () => MODE === 'invalid' ? 0 : (isInfinite() ? Infinity : Math
 const totalBoletas = spins => spins.reduce((s, r) => s + (r.boletas || 0), 0);
 const boletasTxt = n => n === 1 ? '1 boleta' : `${n} boletas`;
 const totalCode = n => prizeCode(P.id, 'TOTAL' + n);
+// Premios ganados (texto de cada segmento premiado) y su resumen
+const wonList = spins => spins.filter(r => r && r.prize).map(r => r.premio);
+function prizeSummary(spins){
+  const wins = spins.filter(r => r && r.prize), bol = totalBoletas(wins);
+  if (!wins.length) return 'Sin premio';
+  if (wins.every(r => (r.boletas || 0) > 0)) return boletasTxt(bol);
+  if (wins.length === 1) return wins[0].premio;
+  return `${wins.length} premios`;
+}
+const winCode = spins => prizeCode(P.id, 'W|' + wonList(spins).slice().sort().join('|'));
 const girosTxt = n => n === 1 ? '1 giro' : `${n} giros`;
 
 function renderStatus(){
@@ -690,7 +778,7 @@ function renderStatus(){
 }
 
 // El recuadro verde de WhatsApp solo existe si hay al menos un giro premiado
-const hasWon = () => getSpins().some(r => r && r.prize && (r.boletas || 0) > 0);
+const hasWon = () => getSpins().some(r => r && r.prize);
 function showSend(show){
   const s = $('sendBox');
   s.classList.toggle('hidden', !show);
@@ -700,7 +788,7 @@ function renderAcc(){
   const box = $('accBox');
   if (MODE === 'invalid') { box.classList.add('hidden'); showSend(false); return; }
   box.classList.remove('hidden');
-  const spins = getSpins(), left = remaining(), tot = totalBoletas(spins);
+  const spins = getSpins(), left = remaining(), tot = wonList(spins).length;
   const list = $('accList'); list.innerHTML = '';
   const rows = isInfinite() ? Math.max(1, spins.length) : CONFIG.MAX_SPINS;
   for (let i = Math.max(0, rows - 20); i < rows; i++) {
@@ -710,10 +798,10 @@ function renderAcc(){
     row.className = 'acc-row' + (!r || girando ? ' pending' : (r.prize ? ' win' : ''));
     const a = document.createElement('span'); a.textContent = `Giro ${i + 1}`;
     const b = document.createElement('span'); b.className = 'text-right';
-    b.textContent = girando ? 'Girando…' : (r ? (r.prize ? `🎟️ ${r.premio}` : r.premio) : 'Pendiente');
+    b.textContent = girando ? 'Girando…' : (r ? (r.prize ? `🎁 ${r.premio}` : r.premio) : 'Pendiente');
     row.append(a, b); list.append(row);
   }
-  $('accTotal').textContent = boletasTxt(spinning ? totalBoletas(spins.slice(0, -1)) : tot);
+  $('accTotal').textContent = prizeSummary(spinning ? spins.slice(0, -1) : spins);
 
   const hint = $('accHint'), send = $('sendBox');
   hint.classList.add('hidden'); showSend(false);
@@ -728,12 +816,12 @@ function renderAcc(){
     }
     return;
   }
-  if (tot > 0 && left > 0) { hint.textContent = `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)} para sumar más boletas.`; hint.classList.remove('hidden'); }
+  if (tot > 0 && left > 0) { hint.textContent = `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)} para sumar más premios.`; hint.classList.remove('hidden'); }
   else if (tot > 0 && left === 0) {
-    if (MODE === 'client') { hint.textContent = `Código de verificación: ${totalCode(tot)}`; hint.classList.remove('hidden'); }
-    $('sendTitle').textContent = `¡Ganaste ${boletasTxt(tot)}!`;
+    if (MODE === 'client') { hint.textContent = `Código de verificación: ${winCode(spins)}`; hint.classList.remove('hidden'); }
+    $('sendTitle').textContent = `¡Ganaste ${prizeSummary(spins)}!`;
     showSend(hasWon());
-  } else if (tot === 0 && left === 0) { hint.textContent = 'Esta vez no ganaste boletas. ¡Suerte en la próxima!'; hint.classList.remove('hidden'); }
+  } else if (tot === 0 && left === 0) { hint.textContent = 'Esta vez no ganaste premio. ¡Suerte en la próxima!'; hint.classList.remove('hidden'); }
 }
 
 /* ============================================================
@@ -900,6 +988,9 @@ function spin(){
   spinning = true;
   $('spinBtn').disabled = true;
   $('spinBtn').classList.remove('pulse');
+  // Centra la ruleta en la pantalla al girar
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  $('wheelWrap').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
   renderAcc();
 
   // El puntero está a la izquierda (180°). Calculamos la rotación final para que la casilla elegida quede ahí.
@@ -945,7 +1036,7 @@ function finish(seg, record){
 let resultExit = false, resultWA = false;
 function showResult(seg, record){
   const who = P.cliente ? P.cliente.split(' ')[0] : '';
-  const left = remaining(), tot = totalBoletas(getSpins());
+  const left = remaining(), tot = wonList(getSpins()).length;
   const prizeEl = $('resPrize');
   if (seg.prize) {
     $('resIcon').textContent = '🎉';
@@ -960,7 +1051,7 @@ function showResult(seg, record){
     prizeEl.classList.add('soft');
     playSoft();
   }
-  $('resCode').textContent = `Acumulado: ${boletasTxt(tot)}`;
+  $('resCode').textContent = `Acumulado: ${prizeSummary(getSpins())}`;
   $('resLeft').textContent = isInfinite() ? 'Giros de prueba ilimitados' : left > 0 ? `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)}` : 'Ya usaste todos tus giros';
   prizeEl.textContent = left > 0 ? 'SEGUIR GIRANDO ▶' : 'VER MIS PREMIOS';
   // Último giro con premio: el recuadro se convierte en "Enviar resultados por WhatsApp"
@@ -980,11 +1071,11 @@ function showResult(seg, record){
 }
 
 function claimWA(){
-  const spins = getSpins(), tot = totalBoletas(spins);
+  const spins = getSpins();
   const detalle = spins.map((r, i) => `Giro ${i + 1}: ${r.premio}`).join('\n');
   const quien = MODE === 'client' ? `Soy ${P.cliente} (ID ${P.id}).` : '(Prueba de la ruleta)';
-  const codigo = MODE === 'client' ? `\nCódigo de verificación: ${totalCode(tot)}` : '';
-  const msg = `¡Hola PrestaYa! ${quien} Estos son mis resultados en la ruleta:\n${detalle}\nTotal acumulado: ${boletasTxt(tot)}${codigo}`;
+  const codigo = MODE === 'client' ? `\nCódigo de verificación: ${winCode(spins)}` : '';
+  const msg = `¡Hola PrestaYa! ${quien} Estos son mis resultados en la ruleta:\n${detalle}\nPremios: ${wonList(spins).join(' + ') || 'ninguno'}${codigo}`;
   openWA(CONFIG.WHATSAPP, msg);
 }
 $('resClaim').onclick = claimWA;
@@ -1062,7 +1153,7 @@ function showAdmin(ok){
   $('adminView').classList.toggle('hidden', !ok);
   if (ok) {
     if (!$('gId').value) $('gId').value = newId();
-    renderHistory(); loadSegDraft();
+    renderHistory(); loadSegDraft(); loadSubtitle();
   } else setTimeout(() => $('pinInput').focus(), 300);
 }
 $('btnAdmin').onclick = openAdmin;
@@ -1084,7 +1175,8 @@ function buildLink(cliente, id){
   const r = saved && cleanSegments(saved) && !sameAsDefault(saved) ? encodeSegments(saved) : '';
   const name = encodeURIComponent(cliente).replace(/%20/g, '+');
   const enc = v => encodeURIComponent(v).replace(/%20/g, '+');
-  return `${baseURL()}?n=${name}&c=${id}.${shortSig(cliente, id, r)}` + (r ? `&r=${enc(r)}` : '');
+  const sub = savedSubtitle(), s = sub !== SUBTITLE_DEFAULT ? sub : '';
+  return `${baseURL()}?n=${name}&c=${id}.${shortSig(cliente, id, r + (s ? '|' + s : ''))}` + (r ? `&r=${enc(r)}` : '') + (s ? `&s=${enc(s)}` : '');
 }
 const inviteText = (cliente, link) => `¡Hola ${cliente.split(' ')[0]}! 🎡 PrestaYa te regala 2 giros en la ruleta para ganar boletas extra. Entra aquí (enlace personal):\n${link}`;
 
@@ -1107,6 +1199,12 @@ $('gGenerate').onclick = () => {
 };
 $('gCopy').onclick = () => lastGen && copyText(lastGen.link);
 $('gSend').onclick = () => lastGen && openWA(lastGen.phone, inviteText(lastGen.cliente, lastGen.link));
+function tryAsClient(link){
+  const q = link.slice(link.indexOf('?'));
+  store.set('rp_preview', q);
+  location.reload();
+}
+$('gTry').onclick = () => lastGen && tryAsClient(lastGen.link);
 
 function renderHistory(){
   const q = $('histSearch').value.trim().toLowerCase();
@@ -1124,11 +1222,12 @@ function renderHistory(){
     info.append(n, d);
     const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = `text-xs font-semibold px-2.5 py-2 rounded-lg ${cls}`; b.textContent = label; b.onclick = fn; return b; };
     row.append(info,
+      mk('Probar', 'bg-[#fac005] text-[#023852]', () => tryAsClient(h.link)),
       mk('Copiar', 'bg-[#023852] text-white', () => copyText(h.link)),
       mk('WA', 'bg-[#079fa0] text-white', () => openWA(h.phone, inviteText(h.cliente, h.link))),
       mk('✕', 'bg-[#dff3ec] text-[#dc2e2f]', () => {
-        if (!confirm(`¿Eliminar el enlace de ${h.cliente} del historial?`)) return;
-        store.set('rp_links', store.get('rp_links', []).filter(x => x.id !== h.id)); renderHistory();
+        askConfirm(`¿Eliminar el enlace de ${h.cliente} del historial?`).then(ok => { if (!ok) return;
+        store.set('rp_links', store.get('rp_links', []).filter(x => x.id !== h.id)); renderHistory(); });
       }));
     box.append(row);
   });
@@ -1139,9 +1238,15 @@ $('vCheck').onclick = () => {
   const id = $('vId').value.trim(), code = $('vCode').value.trim().toUpperCase();
   const out = $('vResult');
   if (!id || !code) { out.textContent = 'Completa ID y código'; out.style.color = '#dc2e2f'; return; }
-  let hit = 0;
-  for (let n = 1; n <= CONFIG.MAX_SPINS * BOLETAS_MAX; n++) if (prizeCode(id, 'TOTAL' + n) === code) hit = n;
-  if (hit) { out.textContent = `✅ Código válido: ${boletasTxt(hit)} acumuladas`; out.style.color = '#079fa0'; }
+  let hit = '';
+  // Premios de la ruleta guardada en este dispositivo, en todas las combinaciones posibles de giros
+  const prizes = [...new Set(SEGMENTS.filter(s => s.prize).map(s => s.text))];
+  const combos = (k, start) => k === 0 ? [[]] : prizes.slice(start).flatMap((p, i) => combos(k - 1, start + i).map(c => [p, ...c]));
+  for (let k = 1; k <= CONFIG.MAX_SPINS && !hit; k++)
+    for (const c of combos(k, 0)) if (prizeCode(id, 'W|' + c.slice().sort().join('|')) === code) { hit = c.join(' + '); break; }
+  // Códigos de versiones anteriores (total de boletas)
+  if (!hit) for (let n = 1; n <= CONFIG.MAX_SPINS * BOLETAS_MAX; n++) if (prizeCode(id, 'TOTAL' + n) === code) hit = `${boletasTxt(n)} acumuladas`;
+  if (hit) { out.textContent = `✅ Código válido: ${hit}`; out.style.color = '#079fa0'; }
   else { out.textContent = '❌ El código no corresponde a ningún premio de ese ID'; out.style.color = '#dc2e2f'; }
 };
 
@@ -1158,25 +1263,25 @@ function respread(){ const eq = equalShare(segDraft.length); segDraft.forEach(s 
 function updateProbSummary(){
   const total = Math.round(segDraft.reduce((a, s) => a + (s.prob || 0), 0) * 10) / 10;
   const eq = draftEqual();
-  const win = total > 0 ? segDraft.filter(s => s.boletas > 0).reduce((a, s) => a + (s.prob || 0), 0) / total * 100 : 0;
+  const win = total > 0 ? segDraft.filter(s => isPrizeText(s.text)).reduce((a, s) => a + (s.prob || 0), 0) / total * 100 : 0;
   const shown = eq ? 100 : total;
   const ok = eq || Math.abs(total - 100) < 0.05;
   $('probTotal').textContent = ok ? `Total ${shown} % ✓ · Probabilidad de ganar por giro: ${win.toFixed(1)} %`
                                   : `Total ${total} % — al guardar se ajusta a 100 %`;
   $('probBar').classList.toggle('bad', !ok);
-  const premios = segDraft.filter(s => s.boletas > 0).length;
+  const premios = segDraft.filter(s => isPrizeText(s.text)).length;
   $('segCount').textContent = `${segDraft.length} segmentos · ${premios} con premio`;
 }
 function renderSegEditor(){
   const list = $('segList'); list.innerHTML = '';
   segDraft.forEach((s, i) => {
-    const row = document.createElement('div'); row.className = 'seg-row' + (s.boletas > 0 ? ' win' : '');
+    const row = document.createElement('div'); row.className = 'seg-row' + (isPrizeText(s.text) ? ' win' : '');
     const col = document.createElement('input'); col.type = 'color'; col.value = s.color; col.title = 'Color';
     col.oninput = e => { s.color = e.target.value; };
     const txt = document.createElement('input'); txt.className = 'field'; txt.maxLength = TEXT_MAX; txt.value = s.text; txt.placeholder = 'Texto del segmento';
-    txt.oninput = e => { s.text = e.target.value; };
+    txt.oninput = e => { s.text = e.target.value; row.classList.toggle('win', isPrizeText(s.text)); updateProbSummary(); };
     const num = document.createElement('input'); num.className = 'field num'; num.type = 'number'; num.min = 0; num.max = BOLETAS_MAX; num.inputMode = 'numeric'; num.value = s.boletas;
-    num.oninput = e => { s.boletas = Math.max(0, Math.min(BOLETAS_MAX, parseInt(e.target.value, 10) || 0)); row.classList.toggle('win', s.boletas > 0); updateProbSummary(); };
+    num.oninput = e => { s.boletas = Math.max(0, Math.min(BOLETAS_MAX, parseInt(e.target.value, 10) || 0)); updateProbSummary(); };
     const pr = document.createElement('input'); pr.className = 'field num prob' + (s.prob === 0 ? ' zero' : ''); pr.type = 'number'; pr.min = 0; pr.max = 100; pr.step = 0.1; pr.inputMode = 'decimal'; pr.value = s.prob; pr.title = 'Probabilidad de que salga (%)';
     pr.oninput = e => { const v = parseFloat(String(e.target.value).replace(',', '.')); s.prob = Number.isFinite(v) ? Math.round(Math.max(0, Math.min(100, v)) * 10) / 10 : 0; pr.classList.toggle('zero', s.prob === 0); updateProbSummary(); };
     const del = document.createElement('button'); del.className = 'seg-del'; del.textContent = '✕'; del.title = 'Quitar segmento';
@@ -1201,12 +1306,12 @@ $('segAdd').onclick = () => {
   if (last) { last.focus(); last.select(); }
 };
 $('probEqual').onclick = () => { respread(); renderSegEditor(); toast('Probabilidades repartidas por igual'); };
-$('segReset').onclick = () => {
-  if (!confirm('¿Volver a la ruleta original de 12 segmentos?')) return;
+$('segReset').onclick = async () => {
+  if (!await askConfirm('¿Volver a la ruleta original de 12 segmentos?')) return;
   store.del('rp_segments'); setSegments(null); demoSpins = []; drawWheel(); renderStatus(); loadSegDraft();
   toast('Ruleta original restaurada');
 };
-$('segSave').onclick = () => {
+$('segSave').onclick = async () => {
   const empty = segDraft.findIndex(s => !String(s.text).trim());
   if (empty >= 0) return toast(`El segmento ${empty + 1} no tiene texto`);
   let clean = cleanSegments(segDraft), adjusted = false;
@@ -1221,10 +1326,23 @@ $('segSave').onclick = () => {
     clean[big].prob = Math.round((clean[big].prob + diff) * 10) / 10;
     adjusted = true;
   }
-  if (!clean.some(s => s.boletas > 0) && !confirm('Ningún segmento da boletas. ¿Guardar de todas formas?')) return;
+  if (!clean.some(s => isPrizeText(s.text)) && !await askConfirm('Ningún segmento es premio. ¿Guardar de todas formas?')) return;
   if (sameAsDefault(clean)) store.del('rp_segments'); else store.set('rp_segments', clean);
   setSegments(clean); demoSpins = []; drawWheel(); renderStatus(); loadSegDraft();
   toast(adjusted ? 'Ruleta actualizada · probabilidades ajustadas a 100 %' : 'Ruleta actualizada');
+};
+
+/* ---------- Editor del texto debajo del título ---------- */
+function loadSubtitle(){ $('subInput').value = savedSubtitle(); subCount(); }
+function subCount(){ $('subCount').textContent = `${$('subInput').value.length}/${SUBTITLE_MAX}`; }
+$('subInput').addEventListener('input', subCount);
+$('subDefault').onclick = () => { $('subInput').value = SUBTITLE_DEFAULT; subCount(); };
+$('subSave').onclick = () => {
+  const t = cleanSubtitle($('subInput').value);
+  if (!t) return toast('Escribe un texto o usa el original');
+  if (t === SUBTITLE_DEFAULT) store.del('rp_subtitle'); else store.set('rp_subtitle', t);
+  $('subtitle').textContent = t; $('subInput').value = t; subCount();
+  toast('Texto actualizado · los enlaces nuevos lo llevan');
 };
 
 $('pinToggle').checked = pinEnabled();
@@ -1239,11 +1357,19 @@ $('infToggle').onchange = e => {
   renderStatus();
   toast(e.target.checked ? 'Giros de prueba infinitos activados' : 'Giros de prueba infinitos desactivados');
 };
-$('resetDevice').onclick = () => {
-  if (!confirm('Esto borra los giros guardados en ESTE dispositivo (útil para pruebas). ¿Continuar?')) return;
+$('resetDevice').onclick = async () => {
+  if (!await askConfirm('Esto borra los giros guardados en ESTE dispositivo (útil para pruebas). ¿Continuar?')) return;
   store.keys().filter(k => k.startsWith('rp_giros_')).forEach(k => store.del(k));
   toast('Giros de este dispositivo borrados');
 };
+
+/* ============================================================
+   SIN ZOOM (pellizco y doble toque, también en iPhone)
+   ============================================================ */
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// El doble toque lo evita touch-action:manipulation (CSS), sin bloquear toques rápidos en botones distintos
+document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 /* ============================================================
    PWA: instalación + Service Worker
@@ -1266,6 +1392,11 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
    INICIO
    ============================================================ */
 $('spinBtn').onclick = spin;
+if (PREVIEW) {
+  $('previewBar').classList.remove('hidden');
+  $('pvExit').onclick = () => { store.del('rp_preview'); location.reload(); };
+  $('pvReset').onclick = () => { if (P.id) store.del('rp_giros_' + P.id); location.reload(); };
+}
 let resizeT;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(drawWheel, 120); });
 renderStatus();
