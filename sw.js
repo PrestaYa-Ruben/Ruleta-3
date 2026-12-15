@@ -1,5 +1,5 @@
-/* Service Worker — PrestaYa Ruleta v3.4 */
-const CACHE = 'prestaya-ruleta-v3.4';
+/* Service Worker — PrestaYa Ruleta v3.6 */
+const CACHE = 'prestaya-ruleta-v3.6';
 const SHELL = ['./', './index.html', './icon-192.png', './icon-512.png'];
 
 // Instala la versión nueva en segundo plano (sin aplicarla todavía)

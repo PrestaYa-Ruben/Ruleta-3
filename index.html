@@ -16,7 +16,7 @@
 /* ============================================================
    ICONO SVG + MANIFEST EMBEBIDO (Data URI)
    ============================================================ */
-const APP_VERSION = '3.4';
+const APP_VERSION = '3.6';
 const WHEEL_COLORS = ['#E53935','#FB8C00','#FDD835','#43A047','#00ACC1','#1E88E5','#5E35B1','#D81B60','#F4511E','#7CB342','#3949AB','#8E24AA'];
 
 function makeIconSVG(){
@@ -1088,6 +1088,11 @@ function showResult(seg, record){
   }
   $('resCode').textContent = `Acumulado: ${prizeSummary(getSpins())}`;
   $('resLeft').textContent = isInfinite() ? 'Giros de prueba ilimitados' : left > 0 ? `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)}` : 'Ya usaste todos tus giros';
+  // Giro sin premio y aún le quedan giros: arriba (en rojo) los giros que quedan, abajo el agradecimiento
+  if (!seg.prize && !isInfinite() && left > 0) {
+    $('resTitle').textContent = `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)}`;
+    $('resLeft').textContent = '¡Gracias por participar!';
+  }
   prizeEl.textContent = left > 0 ? 'SEGUIR GIRANDO ▶' : 'VER MIS PREMIOS';
   // Último giro con premio: el recuadro se convierte en "Enviar resultados por WhatsApp"
   resultWA = left === 0 && tot > 0;
@@ -1497,7 +1502,12 @@ window.addEventListener('appinstalled', () => { $('btnInstall').classList.add('h
 
 /* ---------- Aviso de nueva actualización ---------- */
 let swReg = null, reloading = false;
-function showUpdate(){ $('updateBar').classList.remove('hidden'); }
+// Solo el administrador ve el botón "Actualizar". Al cliente se le aplica sola y sin avisos.
+const IS_ADMIN_VIEW = MODE === 'demo' || PREVIEW;
+function showUpdate(){
+  if (IS_ADMIN_VIEW) { $('updateBar').classList.remove('hidden'); return; }
+  if (swReg && swReg.waiting) swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+}
 function watchUpdates(reg){
   swReg = reg;
   if (reg.waiting && navigator.serviceWorker.controller) showUpdate();
@@ -1515,7 +1525,12 @@ $('updateBtn').onclick = () => {
   else location.reload();
 };
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    // Cliente: recarga a la versión nueva solo si aún no ha girado (nunca le interrumpe el juego)
+    if (!IS_ADMIN_VIEW && (spinning || getSpins().length > 0)) return;
+    reloading = true; location.reload();
+  });
 }
 // Busca actualizaciones al abrir la app y cada vez que vuelve a primer plano
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {}); });
