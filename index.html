@@ -16,7 +16,7 @@
 /* ============================================================
    ICONO SVG + MANIFEST EMBEBIDO (Data URI)
    ============================================================ */
-const APP_VERSION = '3.1';
+const APP_VERSION = '3.2';
 const WHEEL_COLORS = ['#E53935','#FB8C00','#FDD835','#43A047','#00ACC1','#1E88E5','#5E35B1','#D81B60','#F4511E','#7CB342','#3949AB','#8E24AA'];
 
 function makeIconSVG(){
@@ -250,6 +250,8 @@ function makeIconSVG(){
   .prob-bar button{ font-weight:600; color:var(--teal); text-decoration:underline; white-space:nowrap; background:none; border:none; }
   .preview-bar{ width:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; padding:.55rem .8rem; border-radius:14px; background:var(--yellow); color:var(--navy); font-weight:600; font-size:.9rem; }
   .preview-bar button{ background:var(--navy); color:#fff; border:none; border-radius:10px; padding:.4rem .7rem; font-weight:600; }
+  .share-btn{ height:42px; display:inline-flex; align-items:center; gap:6px; padding:0 14px; border-radius:14px; border:none; background:#25D366; color:#fff; font-weight:700; font-size:.95rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
+  .share-btn:active{ transform:scale(.96); }
   .brand .b-presta{ color:#ffffff; }
   .brand .b-ya{ color:#2bd96b; }
   #confetti{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60; }
@@ -279,6 +281,10 @@ function makeIconSVG(){
     <div class="flex gap-2 shrink-0">
       <button id="btnInstall" class="icon-btn hidden" title="Instalar app" aria-label="Instalar app">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+      </button>
+      <button id="btnShare" class="share-btn hidden" title="Compartir ruleta" aria-label="Compartir ruleta">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>
+        Compartir
       </button>
       <button id="btnAdmin" class="icon-btn hidden" title="Panel de administración" aria-label="Panel de administración">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -371,8 +377,12 @@ function makeIconSVG(){
     <div id="adminView" class="hidden flex flex-col gap-4">
 
       <div class="card">
-        <h3 class="font-bold text-lg mb-3">Generar enlace por cliente</h3>
-        <label class="label" for="gName">Nombre del cliente *</label>
+        <h3 class="font-bold text-lg mb-1">Compartir la ruleta</h3>
+        <p class="text-xs text-[#3e6f82] mb-3">Un toque y eliges el chat de WhatsApp. Cada vez se crea un enlace nuevo con sus 2 giros.</p>
+        <button id="qShare" class="btn btn-wa text-lg">📤 Compartir por WhatsApp</button>
+        <details class="mt-4">
+          <summary class="text-sm font-semibold cursor-pointer" style="color:var(--teal)">Opciones: ponerle nombre o ID al enlace</summary>
+        <label class="label mt-3" for="gName">Nombre del cliente (opcional)</label>
         <input id="gName" class="field" placeholder="Ej: Juan Pérez" autocomplete="off">
         <div class="grid grid-cols-[1fr_auto] gap-2 mt-3 items-end">
           <div>
@@ -394,6 +404,7 @@ function makeIconSVG(){
           </div>
           <button id="gTry" class="btn btn-ghost mt-2">👁 Probar como cliente</button>
         </div>
+        </details>
       </div>
 
       <div class="card">
@@ -439,6 +450,7 @@ function makeIconSVG(){
           <button id="segSave" class="btn btn-red">Guardar cambios</button>
         </div>
         <p id="segInfo" class="text-xs text-[#3e6f82] mt-3"></p>
+        <button id="cfgCopy" class="btn btn-ghost mt-2">📋 Copiar configuración (para fijarla en la app)</button>
       </div>
 
       <div class="card">
@@ -697,6 +709,10 @@ const qs = new URLSearchParams(location.search || PREVIEW_Q);
 // Enlace corto (v2.5):  ?n=Nombre&c=ID.firma[&r=ruleta]   ·   enlace anterior: ?cliente=&id=&t=[&r=]
 const shortSig = (cliente, id, r) => fnv(`${cliente}|${id}|${r}|${CONFIG.SECRET}|c`).slice(0, 6);
 const cParts = (qs.get('c') || '').split('.');
+// Enlace mínimo (v3.2):  ?ABCDxyz12  →  4 caracteres de ID + 5 de firma, sin nombre de parámetro
+const KEY_RE = /^[0-9A-Z]{4}[0-9a-z]{5}$/;
+const bareKey = [...qs.keys()].find(k => KEY_RE.test(k) && qs.get(k) === '') || '';
+const miniSig = (id, extra) => fnv(`${id}|${extra}|${CONFIG.SECRET}|k`).slice(0, 5).padStart(5, '0');
 const P = {
   cliente: (qs.get('n') || qs.get('cliente') || '').trim(),
   id: (qs.has('c') ? cParts[0] : (qs.get('id') || '')).trim(),
@@ -704,12 +720,15 @@ const P = {
   t: (qs.has('c') ? (cParts[1] || '') : (qs.get('t') || '')).trim(),
   r: (qs.get('r') || '').trim(),
   s: (qs.get('s') || '').trim(),
-  short: qs.has('c')
+  short: qs.has('c'),
+  mini: !!bareKey
 };
+if (P.mini) { P.id = bareKey.slice(0, 4); P.t = bareKey.slice(4); }
 let MODE = 'demo'; // demo | client | invalid
-if (P.cliente || P.id || qs.has('c')) {
+if (P.cliente || P.id || qs.has('c') || P.mini) {
   if (!P.id) P.id = P.cliente;
-  const ok = P.short ? shortSig(P.cliente, P.id, P.r + (P.s ? '|' + P.s : '')) === P.t
+  const ok = P.mini ? miniSig(P.id, P.cliente + '|' + P.r + (P.s ? '|' + P.s : '')) === P.t
+         : P.short ? shortSig(P.cliente, P.id, P.r + (P.s ? '|' + P.s : '')) === P.t
                      : linkToken(P.cliente, P.id, P.wa + (P.r ? '|' + P.r : '')) === P.t;
   MODE = ok && P.id ? 'client' : 'invalid';
 }
@@ -759,13 +778,14 @@ function renderStatus(){
   else chip.textContent = `🎯 Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)}`;
 
   const pn = $('playerName');
-  pn.textContent = MODE === 'client' ? `Participante: ${P.cliente || P.id}` : '';
-  pn.classList.toggle('hidden', MODE !== 'client');
+  pn.textContent = MODE === 'client' && P.cliente ? `Participante: ${P.cliente}` : '';
+  pn.classList.toggle('hidden', !(MODE === 'client' && P.cliente));
 
   const blocked = spinning || left === 0;
   $('spinBtn').disabled = blocked;
   $('spinBtn').textContent = left === 0 ? 'SIN GIROS' : '¡GIRAR LA RULETA!';
   $('btnAdmin').classList.toggle('hidden', !(MODE === 'demo' || qs.has('admin')));
+  $('btnShare').classList.toggle('hidden', MODE !== 'demo');
 
   const n = $('notice');
   n.innerHTML = '';
@@ -1073,7 +1093,7 @@ function showResult(seg, record){
 function claimWA(){
   const spins = getSpins();
   const detalle = spins.map((r, i) => `Giro ${i + 1}: ${r.premio}`).join('\n');
-  const quien = MODE === 'client' ? `Soy ${P.cliente} (ID ${P.id}).` : '(Prueba de la ruleta)';
+  const quien = MODE === 'client' ? (P.cliente ? `Soy ${P.cliente} (ID ${P.id}).` : `Mi código de participación es ${P.id}.`) : '(Prueba de la ruleta)';
   const codigo = MODE === 'client' ? `\nCódigo de verificación: ${winCode(spins)}` : '';
   const msg = `¡Hola PrestaYa! ${quien} Estos son mis resultados en la ruleta:\n${detalle}\nPremios: ${wonList(spins).join(' + ') || 'ninguno'}${codigo}`;
   openWA(CONFIG.WHATSAPP, msg);
@@ -1166,26 +1186,34 @@ $('pinOk').onclick = () => {
 };
 $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pinOk').click(); });
 
-function newId(){ return (Date.now().toString(36).slice(-3) + Math.random().toString(36).slice(2, 4)).toUpperCase(); }
+function newId(){
+  const used = new Set(store.get('rp_links', []).map(h => h.id));
+  let id; do { id = randInt(36 ** 4).toString(36).toUpperCase().padStart(4, '0'); } while (used.has(id));
+  return id;
+}
 $('gNewId').onclick = () => { $('gId').value = newId(); };
 
 const baseURL = () => location.origin + location.pathname.replace(/index\.html$/i, '');
+// Enlace lo más corto posible: solo agrega la ruleta (r), el texto (s) o el nombre (n) si hacen falta
 function buildLink(cliente, id){
   const saved = store.get('rp_segments', null);
   const r = saved && cleanSegments(saved) && !sameAsDefault(saved) ? encodeSegments(saved) : '';
-  const name = encodeURIComponent(cliente).replace(/%20/g, '+');
   const enc = v => encodeURIComponent(v).replace(/%20/g, '+');
   const sub = savedSubtitle(), s = sub !== SUBTITLE_DEFAULT ? sub : '';
-  return `${baseURL()}?n=${name}&c=${id}.${shortSig(cliente, id, r + (s ? '|' + s : ''))}` + (r ? `&r=${enc(r)}` : '') + (s ? `&s=${enc(s)}` : '');
+  cliente = cliente || '';
+  if (!/^[0-9A-Z]{4}$/.test(id)) {   // ID escrito a mano (formato anterior)
+    return `${baseURL()}?n=${enc(cliente)}&c=${id}.${shortSig(cliente, id, r + (s ? '|' + s : ''))}` + (r ? `&r=${enc(r)}` : '') + (s ? `&s=${enc(s)}` : '');
+  }
+  const key = id + miniSig(id, cliente + '|' + r + (s ? '|' + s : ''));
+  return `${baseURL()}?${key}` + (cliente ? `&n=${enc(cliente)}` : '') + (r ? `&r=${enc(r)}` : '') + (s ? `&s=${enc(s)}` : '');
 }
-const inviteText = (cliente, link) => `¡Hola ${cliente.split(' ')[0]}! 🎡 PrestaYa te regala 2 giros en la ruleta para ganar boletas extra. Entra aquí (enlace personal):\n${link}`;
+const inviteText = (cliente, link) => `${cliente ? `¡Hola ${cliente.split(' ')[0]}! ` : '¡Hola! '}🎡 PrestaYa te regala 2 giros en la ruleta para ganar premios. Entra aquí:\n${link}`;
 
 let lastGen = null;
 $('gGenerate').onclick = () => {
   const cliente = $('gName').value.trim().replace(/\s+/g, ' ');
   const id = $('gId').value.trim().replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const wa = '';
-  if (!cliente) return toast('Escribe el nombre del cliente');
   if (!id) return toast('Escribe un ID');
   const hist = store.get('rp_links', []);
   if (hist.some(h => h.id === id)) return toast('Ese ID ya existe, genera uno nuevo');
@@ -1198,6 +1226,23 @@ $('gGenerate').onclick = () => {
   renderHistory(); toast('Enlace generado');
 };
 $('gCopy').onclick = () => lastGen && copyText(lastGen.link);
+
+// Compartir de un toque: crea un enlace nuevo (sin pedir datos) y abre el menú de compartir / WhatsApp
+async function quickShare(){
+  const id = newId(), link = buildLink('', id);
+  const hist = store.get('rp_links', []);
+  hist.unshift({ cliente: '', id, link, phone: '', fecha: new Date().toISOString() });
+  store.set('rp_links', hist.slice(0, 300));
+  if ($('adminSheet').classList.contains('open')) renderHistory();
+  const text = inviteText('', link);
+  if (navigator.share) {
+    try { await navigator.share({ text }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  openWA('', text);
+}
+$('btnShare').onclick = quickShare;
+$('qShare').onclick = quickShare;
 $('gSend').onclick = () => lastGen && openWA(lastGen.phone, inviteText(lastGen.cliente, lastGen.link));
 function tryAsClient(link){
   const q = link.slice(link.indexOf('?'));
@@ -1209,7 +1254,7 @@ $('gTry').onclick = () => lastGen && tryAsClient(lastGen.link);
 function renderHistory(){
   const q = $('histSearch').value.trim().toLowerCase();
   const all = store.get('rp_links', []);
-  const list = all.filter(h => !q || h.cliente.toLowerCase().includes(q) || h.id.toLowerCase().includes(q));
+  const list = all.filter(h => !q || (h.cliente || '').toLowerCase().includes(q) || h.id.toLowerCase().includes(q));
   $('histCount').textContent = `${all.length} en total`;
   const box = $('histList'); box.innerHTML = '';
   if (!list.length) { box.innerHTML = '<p class="text-sm text-center text-[#5f8f9f] py-3">Aún no hay enlaces</p>'; return; }
@@ -1217,7 +1262,7 @@ function renderHistory(){
     const row = document.createElement('div');
     row.className = 'flex items-center gap-2 border border-[#cfe9e0] rounded-xl p-2';
     const info = document.createElement('div'); info.className = 'flex-1 min-w-0';
-    const n = document.createElement('p'); n.className = 'font-semibold truncate'; n.textContent = h.cliente;
+    const n = document.createElement('p'); n.className = 'font-semibold truncate'; n.textContent = h.cliente || `Enlace ${h.id}`;
     const d = document.createElement('p'); d.className = 'text-xs text-[#4b7a8c]'; d.textContent = `ID ${h.id} · ${fmtDate(h.fecha)}`;
     info.append(n, d);
     const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = `text-xs font-semibold px-2.5 py-2 rounded-lg ${cls}`; b.textContent = label; b.onclick = fn; return b; };
@@ -1226,7 +1271,7 @@ function renderHistory(){
       mk('Copiar', 'bg-[#023852] text-white', () => copyText(h.link)),
       mk('WA', 'bg-[#079fa0] text-white', () => openWA(h.phone, inviteText(h.cliente, h.link))),
       mk('✕', 'bg-[#dff3ec] text-[#dc2e2f]', () => {
-        askConfirm(`¿Eliminar el enlace de ${h.cliente} del historial?`).then(ok => { if (!ok) return;
+        askConfirm(`¿Eliminar ${h.cliente ? 'el enlace de ' + h.cliente : 'el enlace ' + h.id} del historial?`).then(ok => { if (!ok) return;
         store.set('rp_links', store.get('rp_links', []).filter(x => x.id !== h.id)); renderHistory(); });
       }));
     box.append(row);
@@ -1304,6 +1349,12 @@ $('segAdd').onclick = () => {
   renderSegEditor();
   const inputs = $('segList').querySelectorAll('.seg-row .field:not(.num)'); const last = inputs[inputs.length - 1];
   if (last) { last.focus(); last.select(); }
+};
+// Copia la ruleta y el texto actuales para dejarlos fijos en la próxima versión (así el enlace no los lleva)
+$('cfgCopy').onclick = () => {
+  const cfg = { v: APP_VERSION, sub: savedSubtitle(), seg: cleanSegments(store.get('rp_segments', null) || DEFAULT_SEGMENTS) };
+  const text = 'CONFIG RULETA PRESTAYA: ' + JSON.stringify(cfg);
+  try { navigator.clipboard.writeText(text).then(() => toast('Configuración copiada'), () => { copyText(text); }); } catch { copyText(text); }
 };
 $('probEqual').onclick = () => { respread(); renderSegEditor(); toast('Probabilidades repartidas por igual'); };
 $('segReset').onclick = async () => {
