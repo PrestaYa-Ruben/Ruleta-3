@@ -1,13 +1,19 @@
-/* Service Worker — PrestaYa Ruleta v3.2 */
-const CACHE = 'prestaya-ruleta-v3.2';
+/* Service Worker — PrestaYa Ruleta v3.4 */
+const CACHE = 'prestaya-ruleta-v3.4';
 const SHELL = ['./', './index.html', './icon-192.png', './icon-512.png'];
 
+// Instala la versión nueva en segundo plano (sin aplicarla todavía)
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then(cache => Promise.allSettled(SHELL.map(url => cache.add(url))))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then(cache =>
+      Promise.allSettled(SHELL.map(url => cache.add(new Request(url, { cache: 'reload' }))))
+    )
   );
+});
+
+// La app pide aplicar la actualización cuando el usuario toca "Actualizar"
+self.addEventListener('message', event => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
@@ -21,17 +27,19 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  // El acortador de enlaces siempre va directo a internet (nunca se guarda en caché)
+  if (new URL(req.url).hostname.endsWith('is.gd')) return;
 
-  // Páginas: primero red (para recibir actualizaciones), si no hay conexión usa la copia guardada
+  // Páginas: se abre la versión instalada al instante (también sin internet).
+  // Las versiones nuevas se aplican con el botón "Actualizar".
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
-        .then(res => {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put('./index.html', copy));
+      caches.open(CACHE).then(cache =>
+        cache.match('./index.html').then(cached => cached || fetch(req).then(res => {
+          if (res && res.ok) cache.put('./index.html', res.clone());
           return res;
-        })
-        .catch(() => caches.match('./index.html', { ignoreSearch: true }))
+        }))
+      ).catch(() => fetch(req))
     );
     return;
   }

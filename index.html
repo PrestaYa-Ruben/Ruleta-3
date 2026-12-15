@@ -16,7 +16,7 @@
 /* ============================================================
    ICONO SVG + MANIFEST EMBEBIDO (Data URI)
    ============================================================ */
-const APP_VERSION = '3.2';
+const APP_VERSION = '3.4';
 const WHEEL_COLORS = ['#E53935','#FB8C00','#FDD835','#43A047','#00ACC1','#1E88E5','#5E35B1','#D81B60','#F4511E','#7CB342','#3949AB','#8E24AA'];
 
 function makeIconSVG(){
@@ -252,6 +252,8 @@ function makeIconSVG(){
   .preview-bar button{ background:var(--navy); color:#fff; border:none; border-radius:10px; padding:.4rem .7rem; font-weight:600; }
   .share-btn{ height:42px; display:inline-flex; align-items:center; gap:6px; padding:0 14px; border-radius:14px; border:none; background:#25D366; color:#fff; font-weight:700; font-size:.95rem; box-shadow:0 4px 12px rgba(0,0,0,.25); }
   .share-btn:active{ transform:scale(.96); }
+  .update-bar{ position:fixed; left:12px; right:12px; bottom:calc(14px + env(safe-area-inset-bottom)); z-index:75; max-width:440px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:.7rem .8rem .7rem 1rem; border-radius:16px; background:var(--navy); color:#fff; font-weight:600; border:2px solid var(--mint); box-shadow:0 12px 30px rgba(0,0,0,.45); animation:popIn .35s ease-out; }
+  .update-bar button{ flex:none; background:var(--yellow); color:var(--navy); border:none; border-radius:12px; padding:.55rem 1rem; font-weight:700; font-size:1rem; }
   .brand .b-presta{ color:#ffffff; }
   .brand .b-ya{ color:#2bd96b; }
   #confetti{ position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60; }
@@ -501,6 +503,12 @@ function makeIconSVG(){
   </div>
 </div>
 
+<!-- Aviso de actualización -->
+<div id="updateBar" class="update-bar hidden" role="status">
+  <span>🔄 Nueva actualización disponible</span>
+  <button id="updateBtn" type="button">Actualizar</button>
+</div>
+
 <div id="toast"></div>
 
 <script>
@@ -746,6 +754,9 @@ document.getElementById('subtitle').textContent = SUBTITLE;
 
 /* ---------- Giros y premios acumulados ---------- */
 let demoSpins = [];   // la vista sin enlace (prueba) no guarda nada: al recargar vuelve a 2 giros
+// ¿El cliente ya envió sus resultados por WhatsApp? (en prueba se olvida al reiniciar los giros)
+const isSent = () => MODE === 'client' ? store.get('rp_enviado_' + P.id, false) === true : demoSpins.sent === true;
+function markSent(){ if (MODE === 'client') store.set('rp_enviado_' + P.id, true); else demoSpins.sent = true; }
 const getSpins = () => MODE === 'client' ? store.get('rp_giros_' + P.id, []) : (MODE === 'demo' ? demoSpins : []);
 function addSpin(rec){
   if (MODE === 'client') { const a = getSpins(); a.push(rec); store.set('rp_giros_' + P.id, a); }
@@ -838,9 +849,13 @@ function renderAcc(){
   }
   if (tot > 0 && left > 0) { hint.textContent = `Te queda${left === 1 ? '' : 'n'} ${girosTxt(left)} para sumar más premios.`; hint.classList.remove('hidden'); }
   else if (tot > 0 && left === 0) {
-    if (MODE === 'client') { hint.textContent = `Código de verificación: ${winCode(spins)}`; hint.classList.remove('hidden'); }
+    const sent = isSent();
+    const parts = [];
+    if (sent) parts.push('✅ Resultados enviados por WhatsApp');
+    if (MODE === 'client') parts.push(`Código de verificación: ${winCode(spins)}`);
+    if (parts.length) { hint.textContent = parts.join(' · '); hint.classList.remove('hidden'); }
     $('sendTitle').textContent = `¡Ganaste ${prizeSummary(spins)}!`;
-    showSend(hasWon());
+    showSend(hasWon() && !sent);
   } else if (tot === 0 && left === 0) { hint.textContent = 'Esta vez no ganaste premio. ¡Suerte en la próxima!'; hint.classList.remove('hidden'); }
 }
 
@@ -1096,7 +1111,11 @@ function claimWA(){
   const quien = MODE === 'client' ? (P.cliente ? `Soy ${P.cliente} (ID ${P.id}).` : `Mi código de participación es ${P.id}.`) : '(Prueba de la ruleta)';
   const codigo = MODE === 'client' ? `\nCódigo de verificación: ${winCode(spins)}` : '';
   const msg = `¡Hola PrestaYa! ${quien} Estos son mis resultados en la ruleta:\n${detalle}\nPremios: ${wonList(spins).join(' + ') || 'ninguno'}${codigo}`;
+  if (isSent()) { renderStatus(); return; }   // solo se envía una vez
+  markSent();
   openWA(CONFIG.WHATSAPP, msg);
+  renderStatus();
+  toast('¡Resultados enviados! Gracias por participar');
 }
 $('resClaim').onclick = claimWA;
 $('sendBtn').onclick = claimWA;
@@ -1228,23 +1247,64 @@ $('gGenerate').onclick = () => {
 $('gCopy').onclick = () => lastGen && copyText(lastGen.link);
 
 // Compartir de un toque: crea un enlace nuevo (sin pedir datos) y abre el menú de compartir / WhatsApp
+/* Acortador: convierte el enlace en uno de is.gd (ej. https://is.gd/Ab3xYz).
+   Si no hay internet o el servicio falla, se usa el enlace normal. */
+function shortenURL(url, ms = 4000){
+  return new Promise(res => {
+    if (!/^https:\/\//.test(url)) return res(null);           // solo direcciones públicas (GitHub Pages)
+    const cb = '__isgd' + Date.now() + randInt(1e6);
+    const s = document.createElement('script');
+    const end = v => { clearTimeout(t); try { delete window[cb]; } catch {} s.remove(); res(v); };
+    const t = setTimeout(() => end(null), ms);
+    window[cb] = d => end(d && d.shorturl ? d.shorturl : null);
+    s.onerror = () => end(null);
+    s.src = `https://is.gd/create.php?format=json&callback=${cb}&url=${encodeURIComponent(url)}`;
+    document.head.appendChild(s);
+  });
+}
+// Se prepara el siguiente enlace (ya acortado) por adelantado, para que "Compartir" sea instantáneo
+let nextLink = null, preparing = null;
+function prepareNext(){
+  if (MODE !== 'demo' || preparing) return preparing;
+  const id = newId(), long = buildLink('', id);
+  preparing = shortenURL(long).then(short => { nextLink = { id, long, short }; preparing = null; return nextLink; });
+  return preparing;
+}
 async function quickShare(){
-  const id = newId(), link = buildLink('', id);
+  // Usa el enlace preparado si la configuración no cambió; si no, crea uno nuevo
+  let item = nextLink && buildLink('', nextLink.id) === nextLink.long ? nextLink : null;
+  nextLink = null;
+  if (!item) { toast('Creando enlace…'); item = await prepareNext(); nextLink = null; }
+  const link = item.short || item.long;
   const hist = store.get('rp_links', []);
-  hist.unshift({ cliente: '', id, link, phone: '', fecha: new Date().toISOString() });
+  hist.unshift({ cliente: '', id: item.id, link, long: item.long, phone: '', fecha: new Date().toISOString() });
   store.set('rp_links', hist.slice(0, 300));
   if ($('adminSheet').classList.contains('open')) renderHistory();
+  prepareNext();                                                // deja listo el siguiente
   const text = inviteText('', link);
   if (navigator.share) {
     try { await navigator.share({ text }); return; }
-    catch (e) { if (e && e.name === 'AbortError') return; }
+    catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (e && e.name === 'NotAllowedError') return showShareReady(text, link);   // el celular pide otro toque
+    }
   }
   openWA('', text);
+}
+// Plan B: ventana con el enlace listo y un botón para compartir
+function showShareReady(text, link){
+  $('askText').textContent = `Enlace listo: ${link}`;
+  $('askYes').textContent = 'Compartir'; $('askNo').textContent = 'Cerrar';
+  const m = $('askModal'); m.classList.add('open');
+  const close = () => { m.classList.remove('open'); $('askYes').textContent = 'Sí, continuar'; $('askNo').textContent = 'Cancelar'; };
+  $('askNo').onclick = close;
+  $('askYes').onclick = () => { close(); if (navigator.share) navigator.share({ text }).catch(() => {}); else openWA('', text); };
 }
 $('btnShare').onclick = quickShare;
 $('qShare').onclick = quickShare;
 $('gSend').onclick = () => lastGen && openWA(lastGen.phone, inviteText(lastGen.cliente, lastGen.link));
 function tryAsClient(link){
+  if (link.indexOf('?') < 0) { const h = store.get('rp_links', []).find(x => x.link === link); if (h && h.long) link = h.long; }
   const q = link.slice(link.indexOf('?'));
   store.set('rp_preview', q);
   location.reload();
@@ -1267,7 +1327,7 @@ function renderHistory(){
     info.append(n, d);
     const mk = (label, cls, fn) => { const b = document.createElement('button'); b.className = `text-xs font-semibold px-2.5 py-2 rounded-lg ${cls}`; b.textContent = label; b.onclick = fn; return b; };
     row.append(info,
-      mk('Probar', 'bg-[#fac005] text-[#023852]', () => tryAsClient(h.link)),
+      mk('Probar', 'bg-[#fac005] text-[#023852]', () => tryAsClient(h.long || h.link)),
       mk('Copiar', 'bg-[#023852] text-white', () => copyText(h.link)),
       mk('WA', 'bg-[#079fa0] text-white', () => openWA(h.phone, inviteText(h.cliente, h.link))),
       mk('✕', 'bg-[#dff3ec] text-[#dc2e2f]', () => {
@@ -1410,7 +1470,7 @@ $('infToggle').onchange = e => {
 };
 $('resetDevice').onclick = async () => {
   if (!await askConfirm('Esto borra los giros guardados en ESTE dispositivo (útil para pruebas). ¿Continuar?')) return;
-  store.keys().filter(k => k.startsWith('rp_giros_')).forEach(k => store.del(k));
+  store.keys().filter(k => k.startsWith('rp_giros_') || k.startsWith('rp_enviado_')).forEach(k => store.del(k));
   toast('Giros de este dispositivo borrados');
 };
 
@@ -1435,18 +1495,44 @@ $('btnInstall').onclick = async () => {
 };
 window.addEventListener('appinstalled', () => { $('btnInstall').classList.add('hidden'); toast('¡App instalada!'); });
 
+/* ---------- Aviso de nueva actualización ---------- */
+let swReg = null, reloading = false;
+function showUpdate(){ $('updateBar').classList.remove('hidden'); }
+function watchUpdates(reg){
+  swReg = reg;
+  if (reg.waiting && navigator.serviceWorker.controller) showUpdate();
+  reg.addEventListener('updatefound', () => {
+    const nw = reg.installing; if (!nw) return;
+    nw.addEventListener('statechange', () => {
+      // Hay versión nueva lista y la app ya estaba instalada → mostrar botón
+      if (nw.state === 'installed' && navigator.serviceWorker.controller) showUpdate();
+    });
+  });
+}
+$('updateBtn').onclick = () => {
+  $('updateBtn').disabled = true; $('updateBtn').textContent = 'Actualizando…';
+  if (swReg && swReg.waiting) swReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+  else location.reload();
+};
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+}
+// Busca actualizaciones al abrir la app y cada vez que vuelve a primer plano
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {}); });
+
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').then(reg => { watchUpdates(reg); reg.update().catch(() => {}); }).catch(() => {}));
 }
 
 /* ============================================================
    INICIO
    ============================================================ */
 $('spinBtn').onclick = spin;
+if (MODE === 'demo') setTimeout(prepareNext, 1200);
 if (PREVIEW) {
   $('previewBar').classList.remove('hidden');
   $('pvExit').onclick = () => { store.del('rp_preview'); location.reload(); };
-  $('pvReset').onclick = () => { if (P.id) store.del('rp_giros_' + P.id); location.reload(); };
+  $('pvReset').onclick = () => { if (P.id) { store.del('rp_giros_' + P.id); store.del('rp_enviado_' + P.id); } location.reload(); };
 }
 let resizeT;
 window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(drawWheel, 120); });
